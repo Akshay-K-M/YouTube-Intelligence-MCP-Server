@@ -1,2 +1,2 @@
-# TYPE
-Tailored YouTube Playlist Engine
+# YouTube Metadata Intelligence MCP Server
+
