@@ -1,2 +1,2 @@
-# YouTube Metadata Intelligence MCP Server
+# YouTube Intelligence MCP Server
 
