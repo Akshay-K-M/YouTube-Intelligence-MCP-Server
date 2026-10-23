@@ -11,6 +11,7 @@ class QuotaExceededError(Exception):
 
 class QuotaTracker:
     def __init__(self, daily_limit: int = 10000):
+        # Creates a tracker with the daily quota limit and zero usage.
         self.daily_limit = daily_limit
         self.current_usage = 0
         self.last_reset_date = datetime.now(timezone.utc).date()
@@ -31,6 +32,7 @@ class QuotaTracker:
             self.last_reset_date = today
 
     def estimate_cost(self, operation: str, calls: int = 1) -> int:
+        # Calculates the quota cost for one or more operations.
         return self.operation_costs.get(operation, 1) * calls
 
     def check_budget(self, operation: str, calls: int = 1) -> None:
@@ -51,6 +53,7 @@ class QuotaTracker:
         return self.current_usage
 
     def get_remaining_quota(self) -> int:
+        # Returns the unused quota after resetting for a new UTC day.
         self._reset_if_new_day()
         return self.daily_limit - self.current_usage
 
@@ -59,12 +62,37 @@ class BaseYouTubeProvider(ABC):
     """Abstract base class for external API provider isolation layer (SE-6)."""
     
     def __init__(self, quota_tracker: Optional[QuotaTracker] = None):
+        # Stores the shared quota tracker used by provider implementations.
         self.quota_tracker = quota_tracker or QuotaTracker()
 
     @abstractmethod
     def get_user_likes(self, max_results: int = 50) -> Dict[str, Any]:
+        # Returns videos liked by the authenticated user.
         pass
 
     @abstractmethod
     def get_user_playlists(self) -> Dict[str, Any]:
+        # Returns playlists owned by the authenticated user.
+        pass
+
+    @abstractmethod
+    def get_video(self, video_id: str) -> Dict[str, Any]:
+        # Returns normalized metadata for one video.
+        pass
+
+    @abstractmethod
+    def search_videos(
+        self, query: str, max_results: int = 25
+    ) -> list[Dict[str, Any]]:
+        # Searches for normalized video metadata.
+        pass
+
+    @abstractmethod
+    def create_playlist(self, title: str, description: str = "") -> str:
+        # Creates a playlist and returns its identifier.
+        pass
+
+    @abstractmethod
+    def add_video_to_playlist(self, playlist_id: str, video_id: str) -> None:
+        # Adds a video to an existing playlist.
         pass
