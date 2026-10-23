@@ -81,6 +81,66 @@ def test_get_user_playlists_requests_first_page():
         )
 
 
+def test_search_videos_enriches_durations_with_one_batched_call():
+    # Verifies search results are enriched with duration and channel metadata.
+    search_request = Mock()
+    search_request.execute.return_value = {
+        "items": [
+            {
+                "id": {"videoId": "video000001"},
+                "snippet": {"title": "First", "description": "One"},
+            },
+            {
+                "id": {"videoId": "video000002"},
+                "snippet": {"title": "Second", "description": "Two"},
+            },
+        ]
+    }
+    videos_request = Mock()
+    videos_request.execute.return_value = {
+        "items": [
+            {
+                "id": "video000001",
+                "snippet": {
+                    "title": "First",
+                    "description": "One",
+                    "defaultLanguage": "en",
+                    "channelTitle": "Channel One",
+                },
+                "contentDetails": {"duration": "PT1M"},
+            },
+            {
+                "id": "video000002",
+                "snippet": {
+                    "title": "Second",
+                    "description": "Two",
+                    "defaultAudioLanguage": "es",
+                    "channelTitle": "Channel Two",
+                },
+                "contentDetails": {"duration": "PT1H2M3S"},
+            },
+        ]
+    }
+    with patch(
+        "youtube_mcp.providers.youtube_provider.oauth.get_credentials"
+    ), patch("youtube_mcp.providers.youtube_provider.build") as build:
+        client = build.return_value
+        client.search.return_value.list.return_value = search_request
+        client.videos.return_value.list.return_value = videos_request
+        provider = RealYouTubeProvider()
+        results = provider.search_videos("topic")
+
+    assert [video["duration_seconds"] for video in results] == [60, 3723]
+    assert [video["language"] for video in results] == ["en", "es"]
+    assert [video["channel_title"] for video in results] == [
+        "Channel One",
+        "Channel Two",
+    ]
+    client.videos.return_value.list.assert_called_once_with(
+        part="snippet,contentDetails", id="video000001,video000002"
+    )
+
+
 def test_mock_provider_has_fixture_data_and_playlist_operations():
     # Verifies deterministic fixture search and in-memory playlist behavior.
     provider = MockProvider()
