@@ -81,16 +81,36 @@ class RealYouTubeProvider(BaseYouTubeProvider):
     def search_videos(
         self, query: str, max_results: int = 25
     ) -> list[Dict[str, Any]]:
-        # Searches YouTube and returns normalized video metadata.
+        # Searches YouTube and enriches results with batched video metadata.
+        max_results = min(max_results, 50)
         response = self._execute(
             "search",
             lambda: self.client.search().list(
                 part="snippet", q=query, type="video", maxResults=max_results
             ),
         )
+        search_items = response.get("items", [])
+        ids = [
+            item.get("id", {}).get("videoId")
+            for item in search_items
+            if item.get("id", {}).get("videoId")
+        ]
+        if not ids:
+            return []
+        details_response = self._execute(
+            "read_list",
+            lambda: self.client.videos().list(
+                part="snippet,contentDetails", id=",".join(ids)
+            ),
+        )
+        details_by_id = {
+            item.get("id"): _video_from_item(item)
+            for item in details_response.get("items", [])
+        }
         return [
-            _video_from_item(item, search_result=True)
-            for item in response.get("items", [])
+            details_by_id[video_id]
+            for video_id in ids
+            if video_id in details_by_id
         ]
 
     def get_user_likes(self, max_results: int = 50) -> Dict[str, Any]:
