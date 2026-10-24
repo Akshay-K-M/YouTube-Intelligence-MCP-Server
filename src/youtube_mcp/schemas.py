@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import List, Optional
 from pydantic import BaseModel, Field
 
@@ -23,6 +23,13 @@ class PlaylistMetadata(BaseModel):
     privacy_status: str
 
 
+class SubscribedChannel(BaseModel):
+    channel_id: str
+    channel_title: str
+    subscribed_at: datetime
+    categories: List[str] = Field(default_factory=list)  # YouTube topic labels
+
+
 class UserLikesModel(BaseModel):
     total_liked: int
     videos: List[VideoMetadata]
@@ -33,12 +40,61 @@ class UserPlaylistsModel(BaseModel):
     playlists: List[PlaylistMetadata]
 
 
+class PeriodSummary(BaseModel):
+    label: str
+    start: date
+    end: date
+    total: int
+    average_duration_seconds: float
+    duration_preference: str
+    top_channels: List[tuple[str, int]]
+    top_categories: List[tuple[str, int]]
+
+
 class AnalyticsReport(BaseModel):
     top_channels: List[tuple[str, int]]
     top_categories: List[tuple[str, int]]
     average_duration_seconds: float
-    duration_preference: str  # e.g., "Short (<10m)", "Medium (10-30m)", "Long (>30m)"
+    duration_preference: str
     total_analyzed: int
+    monthly_trend: List[tuple[str, int]] = Field(default_factory=list)  # ("YYYY-MM", count)
+    period_comparison: List[PeriodSummary] = Field(default_factory=list)
+
+
+class SubscriptionPeriodSummary(BaseModel):
+    label: str
+    start: date
+    end: date
+    total: int
+    top_categories: List[tuple[str, int]]
+
+
+class SubscriptionReport(BaseModel):
+    total_subscriptions: int
+    top_categories: List[tuple[str, int]]
+    monthly_trend: List[tuple[str, int]] = Field(default_factory=list)  # subscribe months
+    period_comparison: List[SubscriptionPeriodSummary] = Field(default_factory=list)
+
+
+class PlaylistSummary(BaseModel):
+    playlist_id: str
+    title: str
+    video_count: int  # videos fetched and analysed (capped per playlist)
+    average_duration_seconds: float
+    duration_preference: str
+
+
+class PlaylistsReport(BaseModel):
+    total_playlists: int
+    playlists: List[PlaylistSummary]
+    combined: AnalyticsReport  # de-duplicated across all scanned playlists
+
+
+class EngagementReport(BaseModel):
+    likes: Optional[AnalyticsReport] = None
+    subscriptions: Optional[SubscriptionReport] = None
+    playlists: Optional[PlaylistsReport] = None
+    quota_units_reserved: int  # worst-case units checked before any call
 
 
 class RecommendationResult(BaseModel):
