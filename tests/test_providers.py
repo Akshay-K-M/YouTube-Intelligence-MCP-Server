@@ -66,7 +66,7 @@ def test_quota_rejection_happens_before_api_call():
 
 
 def test_get_user_playlists_requests_first_page():
-    # Verifies playlist reads request at most the first 50 results.
+    # Verifies playlist reads request the fields needed for normalization.
     request = Mock()
     request.execute.return_value = {"items": []}
     with patch(
@@ -77,7 +77,7 @@ def test_get_user_playlists_requests_first_page():
         provider = RealYouTubeProvider()
         assert provider.get_user_playlists() == {"items": []}
         client.playlists.return_value.list.assert_called_once_with(
-            part="snippet", mine=True, maxResults=50
+            part="snippet,contentDetails,status", mine=True, maxResults=50
         )
 
 
@@ -148,7 +148,13 @@ def test_mock_provider_has_fixture_data_and_playlist_operations():
     assert len(provider.search_videos("python")) >= 7
     playlist_id = provider.create_playlist("Test")
     provider.add_video_to_playlist(playlist_id, "mock-01")
-    assert provider.get_user_playlists()["items"][0]["video_ids"] == ["mock-01"]
+
+    playlists = provider.get_user_playlists()["items"]
+    assert playlists[0]["id"] == playlist_id
+    assert playlists[0]["item_count"] == 1
+
+    videos = provider.get_playlist_videos(playlist_id)
+    assert [v["id"] for v in videos] == ["mock-01"]
 
 
 @pytest.mark.parametrize(

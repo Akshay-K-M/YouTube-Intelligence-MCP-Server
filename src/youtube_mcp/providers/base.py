@@ -60,19 +60,29 @@ class QuotaTracker:
 
 class BaseYouTubeProvider(ABC):
     """Abstract base class for external API provider isolation layer (SE-6)."""
-    
+
     def __init__(self, quota_tracker: Optional[QuotaTracker] = None):
         # Stores the shared quota tracker used by provider implementations.
         self.quota_tracker = quota_tracker or QuotaTracker()
 
     @abstractmethod
     def get_user_likes(self, max_results: int = 50) -> Dict[str, Any]:
-        # Returns videos liked by the authenticated user.
+        # Returns normalized videos liked by the authenticated user.
         pass
 
     @abstractmethod
-    def get_user_playlists(self) -> Dict[str, Any]:
-        # Returns playlists owned by the authenticated user.
+    def get_user_subscriptions(self, max_results: int = 500) -> Dict[str, Any]:
+        # Returns normalized channels the authenticated user subscribes to.
+        pass
+
+    @abstractmethod
+    def get_user_playlists(self, max_results: int = 50) -> Dict[str, Any]:
+        # Returns normalized playlists owned by the authenticated user (no video lists).
+        pass
+
+    @abstractmethod
+    def get_playlist_videos(self, playlist_id: str, max_items: int = 200) -> list[Dict[str, Any]]:
+        # Returns normalized metadata for the videos in one playlist.
         pass
 
     @abstractmethod

@@ -2,7 +2,7 @@
 
 import json
 import re
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, Iterator, List, Optional
 
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
@@ -18,6 +18,8 @@ from ..exceptions import (
     YouTubeSignupRequiredError,
 )
 from .base import BaseYouTubeProvider
+
+PAGE_SIZE = 50
 
 
 def parse_duration(duration: str) -> int:
@@ -38,6 +40,17 @@ def parse_duration(duration: str) -> int:
     )
 
 
+def _batches(ids: List[str], size: int = PAGE_SIZE) -> Iterator[List[str]]:
+    # Splits IDs into groups the API accepts in one call.
+    for start in range(0, len(ids), size):
+        yield ids[start:start + size]
+
+
+def _topic_name(url: str) -> str:
+    # Turns ".../wiki/Video_game_culture" into "Video game culture".
+    return url.rstrip("/").rsplit("/", 1)[-1].replace("_", " ")
+
+
 class RealYouTubeProvider(BaseYouTubeProvider):
     """Adapts the YouTube Data API to the provider interface."""
 
@@ -52,9 +65,7 @@ class RealYouTubeProvider(BaseYouTubeProvider):
             ) from error
         self.client = build("youtube", "v3", credentials=credentials)
 
-    def _execute(
-        self, operation: str, request_factory: Callable[[], Any]
-    ) -> Dict[str, Any]:
+    def _execute(self, operation: str, request_factory: Callable[[], Any]) -> Dict[str, Any]:
         # Checks quota, constructs, and executes one request safely.
         self.quota_tracker.check_budget(operation)
         request = request_factory()
@@ -65,13 +76,62 @@ class RealYouTubeProvider(BaseYouTubeProvider):
         self.quota_tracker.consume_quota(operation)
         return response
 
+    def _paginate(
+        self,
+        operation: str,
+        list_method: Callable[..., Any],
+        max_items: int,
+        **params: Any,
+    ) -> List[Dict[str, Any]]:
+        # Follows nextPageToken up to max_items, checking quota before every page.
+        if max_items < 1:
+            raise ValueError("max_items must be a positive integer")
+        items: List[Dict[str, Any]] = []
+        token: Optional[str] = None
+        while len(items) < max_items:
+            kwargs = dict(params, maxResults=min(PAGE_SIZE, max_items - len(items)))
+            if token:
+                kwargs["pageToken"] = token
+            response = self._execute(operation, lambda kw=kwargs: list_method(**kw))
+            items.extend(response.get("items", []))
+            token = response.get("nextPageToken")
+            if not token:
+                break
+        return items[:max_items]
+
+    def _videos_by_ids(self, video_ids: List[str]) -> List[Dict[str, Any]]:
+        # One videos.list call per 50 IDs (1 unit each). Missing or private videos are skipped.
+        videos: List[Dict[str, Any]] = []
+        for batch in _batches(list(dict.fromkeys(video_ids))):
+            response = self._execute(
+                "read_list",
+                lambda b=batch: self.client.videos().list(
+                    part="snippet,contentDetails", id=",".join(b)
+                ),
+            )
+            videos.extend(_video_from_item(item) for item in response.get("items", []))
+        return videos
+
+    def _channel_categories(self, channel_ids: List[str]) -> Dict[str, List[str]]:
+        # One channels.list call per 50 channels (1 unit each) to read topic labels.
+        result: Dict[str, List[str]] = {}
+        for batch in _batches(list(dict.fromkeys(channel_ids))):
+            response = self._execute(
+                "read_list",
+                lambda b=batch: self.client.channels().list(
+                    part="topicDetails", id=",".join(b)
+                ),
+            )
+            for item in response.get("items", []):
+                topics = item.get("topicDetails", {}).get("topicCategories", [])
+                result[item["id"]] = [_topic_name(url) for url in topics]
+        return result
+
     def get_video(self, video_id: str) -> Dict[str, Any]:
         # Fetches and normalizes metadata for one YouTube video.
         response = self._execute(
             "read_list",
-            lambda: self.client.videos().list(
-                part="snippet,contentDetails", id=video_id
-            ),
+            lambda: self.client.videos().list(part="snippet,contentDetails", id=video_id),
         )
         items = response.get("items", [])
         if not items:
@@ -114,27 +174,77 @@ class RealYouTubeProvider(BaseYouTubeProvider):
         ]
 
     def get_user_likes(self, max_results: int = 50) -> Dict[str, Any]:
-        # Lists videos rated as liked by the authenticated user.
-        response = self._execute(
+        # Returns normalized liked videos, following pages up to max_results.
+        raw = self._paginate(
             "read_list",
-            lambda: self.client.videos().list(
-                part="snippet,contentDetails", myRating="like", maxResults=max_results
-            ),
+            self.client.videos().list,
+            max_results,
+            part="snippet,contentDetails",
+            myRating="like",
         )
+        return {"items": [_video_from_item(item) for item in raw]}
+
+    def get_user_subscriptions(self, max_results: int = 500) -> Dict[str, Any]:
+        # Returns normalized subscriptions with topic labels for each channel.
+        raw = self._paginate(
+            "read_list",
+            self.client.subscriptions().list,
+            max_results,
+            part="snippet",
+            mine=True,
+        )
+        rows = []
+        for sub in raw:
+            snippet = sub.get("snippet", {})
+            channel_id = snippet.get("resourceId", {}).get("channelId", "")
+            if channel_id:
+                rows.append((channel_id, snippet))
+        categories = self._channel_categories([cid for cid, _ in rows])
         return {
             "items": [
-                _video_from_item(item) for item in response.get("items", [])
+                {
+                    "channel_id": cid,
+                    "channel_title": snippet.get("title", ""),
+                    "subscribed_at": snippet.get("publishedAt", ""),
+                    "categories": categories.get(cid, []),
+                }
+                for cid, snippet in rows
             ]
         }
 
-    def get_user_playlists(self) -> Dict[str, Any]:
-        # Returns the first page (up to 50 playlists) in the raw API shape; use len(items), not pageInfo.totalResults.
-        return self._execute(
+    def get_user_playlists(self, max_results: int = 50) -> Dict[str, Any]:
+        # Returns normalized playlists owned by the user. Video lists come from get_playlist_videos.
+        raw = self._paginate(
             "read_list",
-            lambda: self.client.playlists().list(
-                part="snippet", mine=True, maxResults=50
-            ),
+            self.client.playlists().list,
+            max_results,
+            part="snippet,contentDetails,status",
+            mine=True,
         )
+        return {
+            "items": [
+                {
+                    "id": p.get("id", ""),
+                    "title": p.get("snippet", {}).get("title", ""),
+                    "description": p.get("snippet", {}).get("description", ""),
+                    "item_count": int(p.get("contentDetails", {}).get("itemCount", 0)),
+                    "privacy_status": p.get("status", {}).get("privacyStatus", ""),
+                }
+                for p in raw
+            ]
+        }
+
+    def get_playlist_videos(self, playlist_id: str, max_items: int = 200) -> List[Dict[str, Any]]:
+        # Lists a playlist's video IDs, then fetches their metadata in batches of 50.
+        raw = self._paginate(
+            "read_list",
+            self.client.playlistItems().list,
+            max_items,
+            part="contentDetails",
+            playlistId=playlist_id,
+        )
+        video_ids = [i.get("contentDetails", {}).get("videoId") for i in raw]
+        return self._videos_by_ids([v for v in video_ids if v])
 
     def create_playlist(self, title: str, description: str = "") -> str:
         # Creates a YouTube playlist and returns its identifier.
@@ -180,7 +290,11 @@ def _video_from_item(item: Dict[str, Any], search_result: bool = False) -> Dict[
         "language": snippet.get("defaultAudioLanguage")
         or snippet.get("defaultLanguage")
         or "",
+        "channel_id": snippet.get("channelId", ""),
         "channel_title": snippet.get("channelTitle", ""),
+        "published_at": snippet.get("publishedAt", ""),
+        "category_id": snippet.get("categoryId"),
+        "tags": snippet.get("tags", []),
     }
 
 
@@ -197,18 +311,10 @@ def _map_http_error(error: HttpError) -> Exception:
     if not reason:
         reason = str(getattr(error, "reason", ""))
     mappings = {
-        "quotaExceeded": YouTubeQuotaExceededError(
-            "YouTube API quota has been exceeded."
-        ),
-        "youtubeSignupRequired": YouTubeSignupRequiredError(
-            "YouTube sign-up is required."
-        ),
+        "quotaExceeded": YouTubeQuotaExceededError("YouTube API quota has been exceeded."),
+        "youtubeSignupRequired": YouTubeSignupRequiredError("YouTube sign-up is required."),
         "videoNotFound": VideoNotFoundError("The requested video was not found."),
-        "rateLimitExceeded": RateLimitExceededError(
-            "YouTube API rate limit exceeded."
-        ),
-        "privateVideo": PrivateVideoError(
-            "The requested video is private or unavailable."
-        ),
+        "rateLimitExceeded": RateLimitExceededError("YouTube API rate limit exceeded."),
+        "privateVideo": PrivateVideoError("The requested video is private or unavailable."),
     }
     return mappings.get(reason, YouTubeRequestError("YouTube API request failed."))
