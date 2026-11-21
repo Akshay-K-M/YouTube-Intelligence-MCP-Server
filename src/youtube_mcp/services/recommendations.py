@@ -1,7 +1,7 @@
 """Personalized video recommendations from liked history and a topic query. """
 
 import math
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Dict, List, Optional
 
 from ..providers.base import BaseYouTubeProvider, QuotaExceededError
 from ..schemas import RecommendationResult, VideoMetadata
