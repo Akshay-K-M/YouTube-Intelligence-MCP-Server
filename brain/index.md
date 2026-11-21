@@ -1,5 +1,10 @@
 # Brain index
-(Anurag owns this file. Amith's lines to MERGE into it:)
+
+Anurag owns the foundation and workflow notes. All brain changes are reviewed through a Pull Request per SB-5.
+
 - Resources: [[youtube-api-no-related-endpoint]] · [[tfidf-cosine-similarity]] · [[mcp-protocol-basics]] · [[youtube-quota-costs]]
-- Projects: [[fr-1-fr-2-discovery]] · [[stage-2-review-amith]]
-- Inbox: [[ai-session-2026-10-22-discovery]]
+- Projects: [[fr-1-fr-2-discovery]] · [[stage-2-review-amith]] · [[stage-1-foundations-anurag]]
+- Inbox: [[ai-session-2026-10-22-discovery]] · [[ai-session-copilot-akshay]] · [[oauth-testing-mode]] · [[stage-review-akshay]]
+- Areas: no ongoing area notes yet
+- Archive: no archived notes yet
+- Workflow: `skills/brain-ingest/SKILL.md` · `docs/local-check-design.md`
