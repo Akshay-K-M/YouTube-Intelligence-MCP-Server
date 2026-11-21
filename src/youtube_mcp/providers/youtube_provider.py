@@ -1,7 +1,9 @@
 """Google YouTube Data API provider implementation."""
 
+from dataclasses import dataclass, replace
 import json
 import re
+import shlex
 from typing import Any, Callable, Dict, Iterator, List, Optional
 
 from googleapiclient.discovery import build
@@ -49,6 +51,61 @@ def _batches(ids: List[str], size: int = PAGE_SIZE) -> Iterator[List[str]]:
 def _topic_name(url: str) -> str:
     # Turns ".../wiki/Video_game_culture" into "Video game culture".
     return url.rstrip("/").rsplit("/", 1)[-1].replace("_", " ")
+
+
+@dataclass(frozen=True)
+class ChannelMetadata:
+    channel_id: str
+    title: str
+    description: str = ""
+    handle: str | None = None
+    keywords: tuple[str, ...] = ()
+    topics: tuple[str, ...] = ()
+    subscribers: int | None = None
+    uploads_playlist: str | None = None
+
+
+class ChannelNotFound(YouTubeRequestError):
+    """The requested seed channel is missing or unavailable."""
+
+
+_CHANNEL_PARTS = "snippet,brandingSettings,topicDetails,statistics,contentDetails,status"
+
+
+def _normalize_channel(item: dict) -> ChannelMetadata:
+    snippet = item.get("snippet", {})
+    statistics = item.get("statistics", {})
+    branding = item.get("brandingSettings", {}).get("channel", {})
+    keywords = branding.get("keywords") or ""
+    try:
+        tags = shlex.split(keywords)
+    except ValueError:
+        tags = keywords.split()
+    subscribers = statistics.get("subscriberCount")
+    if statistics.get("hiddenSubscriberCount") or subscribers is None:
+        subscribers = None
+    else:
+        subscribers = int(subscribers)
+    custom_url = snippet.get("customUrl") or ""
+    return ChannelMetadata(
+        channel_id=item["id"],
+        title=snippet.get("title") or "",
+        description=snippet.get("description") or "",
+        handle=custom_url if custom_url.startswith("@") else None,
+        keywords=tuple(tags),
+        topics=tuple(_topic_name(topic) for topic in item.get("topicDetails", {}).get("topicCategories", [])),
+        subscribers=subscribers,
+        uploads_playlist=item.get("contentDetails", {}).get("relatedPlaylists", {}).get("uploads"),
+    )
+
+
+def _visible(item: dict) -> bool:
+    return item.get("status", {}).get("privacyStatus") != "private"
+
+
+def _was_not_found(error: YouTubeRequestError) -> bool:
+    cause = error.__cause__
+    return isinstance(cause, HttpError) and cause.status_code == 404
 
 
 class RealYouTubeProvider(BaseYouTubeProvider):
@@ -172,6 +229,61 @@ class RealYouTubeProvider(BaseYouTubeProvider):
             for video_id in ids
             if video_id in details_by_id
         ]
+
+    def get_channel(self, by: str, value: str) -> ChannelMetadata:
+        try:
+            response = self._execute(
+                "read_list",
+                lambda: self.client.channels().list(part=_CHANNEL_PARTS, **{by: value}),
+            )
+        except YouTubeRequestError as error:
+            if _was_not_found(error):
+                raise ChannelNotFound() from error
+            raise
+        items = response.get("items", [])
+        if not items or not _visible(items[0]):
+            raise ChannelNotFound()
+        channel = _normalize_channel(items[0])
+        if by == "forHandle" and channel.handle is None:
+            channel = replace(channel, handle=value)
+        return channel
+
+    def search_channels(self, query: str) -> list[str]:
+        response = self._execute(
+            "search",
+            lambda: self.client.search().list(part="snippet", q=query, type="channel", maxResults=25),
+        )
+        return [
+            item["id"]["channelId"]
+            for item in response.get("items", [])
+            if item.get("id", {}).get("channelId")
+        ][:25]
+
+    def get_channels(self, channel_ids: tuple[str, ...]) -> list[ChannelMetadata]:
+        response = self._execute(
+            "read_list",
+            lambda: self.client.channels().list(part=_CHANNEL_PARTS, id=",".join(channel_ids)),
+        )
+        return [_normalize_channel(item) for item in response.get("items", []) if _visible(item)]
+
+    def recent_upload_titles(self, playlist_id: str) -> tuple[str, ...]:
+        try:
+            response = self._execute(
+                "read_list",
+                lambda: self.client.playlistItems().list(
+                    part="snippet,status", playlistId=playlist_id, maxResults=5
+                ),
+            )
+        except YouTubeRequestError as error:
+            if _was_not_found(error):
+                return ()
+            raise
+        return tuple(
+            item["snippet"]["title"]
+            for item in response.get("items", [])
+            if item.get("status", {}).get("privacyStatus") == "public"
+            and item.get("snippet", {}).get("title")
+        )
 
     def get_user_likes(self, max_results: int = 50) -> Dict[str, Any]:
         # Returns normalized liked videos, following pages up to max_results.

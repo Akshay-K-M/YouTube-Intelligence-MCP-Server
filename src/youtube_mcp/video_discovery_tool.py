@@ -1,5 +1,7 @@
-"""Register the FR-1 tool and connect it to the YouTube provider."""
+"""Register the FR-1 and FR-2 tools with the shared YouTube provider."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 import os
 from typing import Any
 
@@ -17,7 +19,8 @@ from .exceptions import (
     YouTubeProviderError,
 )
 from .providers.base import QuotaExceededError, QuotaTracker
-from .providers.youtube_provider import RealYouTubeProvider, _video_from_item
+from .providers.youtube_provider import ChannelNotFound, RealYouTubeProvider, _video_from_item
+from .services.channel_discovery import ChannelDiscovery, InvalidChannelInput
 from .services.video_discovery import InvalidVideoInput, VideoDiscovery
 
 
@@ -49,8 +52,29 @@ def _authenticated_provider(quota: QuotaTracker) -> RealYouTubeProvider:
         raise ReauthorizationRequiredError("Could not load YouTube OAuth credentials.") from error
 
 
-def register_video_discovery(server: FastMCP) -> None:
-    discovery = VideoDiscovery(_authenticated_provider)
+@contextmanager
+def _discovery_errors() -> Iterator[None]:
+    try:
+        yield
+    except (InvalidVideoInput, InvalidChannelInput) as error:
+        raise ToolError(str(error)) from error
+    except (VideoNotFoundError, PrivateVideoError) as error:
+        raise ToolError("not_found: the seed video is unavailable") from error
+    except ChannelNotFound as error:
+        raise ToolError("not_found: the seed channel is unavailable") from error
+    except QuotaExceededError as error:
+        raise ToolError("quotaExceeded: insufficient YouTube API quota") from error
+    except RateLimitExceededError as error:
+        raise ToolError("rateLimited: YouTube is rate limiting requests") from error
+    except (ReauthorizationRequiredError, GoogleAuthError) as error:
+        raise ToolError("authError: authorize the YouTube account and check GOOGLE_TOKEN_PATH") from error
+    except (YouTubeProviderError, OSError, ValueError) as error:
+        raise ToolError("apiError: the YouTube request failed") from error
+
+
+def register_discovery(server: FastMCP) -> None:
+    videos = VideoDiscovery(_authenticated_provider)
+    channels = ChannelDiscovery(_authenticated_provider)
 
     @server.tool(
         annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=True),
@@ -63,19 +87,16 @@ def register_video_discovery(server: FastMCP) -> None:
         max_duration_minutes: StrictInt | None = None,
     ) -> dict[str, Any]:
         """Rank videos similar to a YouTube video URL or ID using public metadata."""
-        try:
-            return discovery.find_similar_videos(video, limit, language, max_duration_minutes)
-        except InvalidVideoInput as error:
-            raise ToolError(str(error)) from error
-        except (VideoNotFoundError, PrivateVideoError) as error:
-            raise ToolError("not_found: the seed video is unavailable") from error
-        except QuotaExceededError as error:
-            raise ToolError("quotaExceeded: insufficient YouTube API quota") from error
-        except RateLimitExceededError as error:
-            raise ToolError("rateLimited: YouTube is rate limiting requests") from error
-        except (ReauthorizationRequiredError, GoogleAuthError) as error:
-            raise ToolError("authError: authorize the YouTube account and check GOOGLE_TOKEN_PATH") from error
-        except (YouTubeProviderError, OSError, ValueError) as error:
-            raise ToolError("apiError: the YouTube request failed") from error
+        with _discovery_errors():
+            return videos.find_similar_videos(video, limit, language, max_duration_minutes)
+
+    @server.tool(
+        annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=True),
+        structured_output=True,
+    )
+    def find_similar_channels(channel: str, limit: StrictInt = 10) -> dict[str, Any]:
+        """Rank similar public YouTube channels from a channel URL, @handle, or ID."""
+        with _discovery_errors():
+            return channels.find_similar_channels(channel, limit)
 
 
