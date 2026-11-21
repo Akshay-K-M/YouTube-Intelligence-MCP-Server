@@ -4,3 +4,10 @@
 - **Runs Executed:**
   - Test 1 (Similarity Context): PASSED — Cited [[youtube-api-no-related-endpoint]] and [[tfidf-cosine-similarity]].
   - Test 2 (Quota Estimation): PASSED — Cited [[youtube-quota-costs]].
+
+## [2026-11-21] Stage 1 foundation ingest and validation
+- **Issue:** #27
+- **Owner:** Anurag
+- **Corpus:** Existing 10+ brain notes reviewed as the initial ingest corpus.
+- **Workflow:** Added the brain-ingest workflow and documented the local-check design.
+- **Validation:** Added skill frontmatter, brain schema, and wikilink checks.

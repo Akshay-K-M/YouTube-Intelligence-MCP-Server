@@ -21,7 +21,7 @@ A question ("why do we compute similarity locally?") or a drafting request ("dra
    - ADR → copy `templates/adr.md`, fill every section, set `Brain notes:` to the notes used, save as `docs/adr/NNNN-slug.md` with the next free number.
    - SRS → edit `docs/srs.md`; keep IDs stable; add a change-log line.
 7. **Log the run.** Append one line to `brain/log.md`: `- YYYY-MM-DD query: "<question>" -> [[note-a]], [[note-b]]`.
-8. **Validate.** Run `python scripts/check_links.py`; fix broken links.
+8. **Validate.** Run `python3 scripts/check_links.py`; fix broken links.
 9. **Report.** Show the answer/draft and the list of notes cited. Open a PR for any new or changed file.
 
 ## Rules

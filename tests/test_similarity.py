@@ -1,5 +1,5 @@
 import pytest
-from src.youtube_mcp.services.similarity import SimilarityScorer
+from youtube_mcp.services.similarity import SimilarityScorer
 
 
 def test_similarity_identical_texts():
