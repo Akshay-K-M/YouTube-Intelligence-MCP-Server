@@ -1,39 +1,58 @@
-"""FastMCP tools for video discovery and the playlist workflow."""
+"""FastMCP server: discovery (FR-1/FR-2), playlists (FR-5), recommendations (FR-3), engagement (FR-4)."""
 
+from pathlib import Path
+from dotenv import load_dotenv
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+
+from datetime import date
 from typing import Optional
 
-try:
-    from mcp.server.fastmcp import FastMCP
-except ModuleNotFoundError:  # pragma: no cover - exercised only without MCP installed.
-    register_discovery = None
+from mcp.server.fastmcp import FastMCP
 
-    class FastMCP:  # type: ignore[no-redef]
-        """Small import-time fallback for environments without the MCP package."""
+from youtube_mcp.exceptions import ReauthorizationRequiredError, YouTubeProviderError
+from youtube_mcp.providers.base import QuotaExceededError
+from youtube_mcp.providers.youtube_provider import RealYouTubeProvider
+from youtube_mcp.services.analytics import Period
+from youtube_mcp.services.engagement import ALL_SOURCES, build_engagement_report
+from youtube_mcp.services.playlist import (
+    PlaylistConstraints,
+    build_draft_playlist,
+    confirm_and_create,
+)
+from youtube_mcp.services.recommendations import recommend_videos
+from youtube_mcp.video_discovery_tool import register_discovery
 
-        def __init__(self, name: str):
-            self.name = name
-
-        def tool(self, **_: object):
-            # Leaves tool functions importable when the optional MCP package is absent.
-            return lambda function: function
-
-        def run(self) -> None:
-            # Reports the missing optional server dependency when launched directly.
-            raise RuntimeError("Install the MCP package to run this server.")
-else:
-    from .video_discovery_tool import register_discovery
-
-from .providers.youtube_provider import RealYouTubeProvider
-from .services.playlist import PlaylistConstraints, build_draft_playlist, confirm_and_create
+MAX_RECOMMENDATION_QUERY = 200
+MAX_PERIODS = 10
+QUOTA_MESSAGE = "The daily YouTube API quota would be exceeded. Try again after it resets."
 
 mcp = FastMCP("YouTube Intelligence")
-if register_discovery is not None:
-    register_discovery(mcp)
+register_discovery(mcp)
+
+_shared_provider: Optional[RealYouTubeProvider] = None
 
 
 def _provider() -> RealYouTubeProvider:
-    # Creates the default real YouTube provider for one tool invocation.
-    return RealYouTubeProvider()
+    # One provider for the whole server, so the daily quota is shared across calls.
+    global _shared_provider
+    if _shared_provider is None:
+        _shared_provider = RealYouTubeProvider()
+    return _shared_provider
+
+
+def _error(code: str, message: str) -> dict:
+    return {"error": {"code": code, "message": message}}
+
+
+def _provider_error(error: Exception) -> dict:
+    # Maps sign-in and provider failures to safe, structured errors.
+    if isinstance(error, QuotaExceededError):
+        return _error("quota_exceeded", QUOTA_MESSAGE)
+    if isinstance(error, ReauthorizationRequiredError):
+        return _error("reauthorization_required", "YouTube sign-in has expired. Sign in again.")
+    if isinstance(error, YouTubeProviderError):
+        return _error("provider_error", str(error))
+    raise error
 
 
 @mcp.tool()
@@ -55,9 +74,69 @@ def propose_playlist(
 
 @mcp.tool()
 def confirm_and_create_playlist(draft_id: str, confirmed: bool) -> dict:
-    # Creates a real playlist only after the user's explicit approval.
+   # Creates a real playlist only after the user's explicit approval.
     return confirm_and_create(_provider(), draft_id, confirmed)
 
 
+@mcp.tool()
+def get_video_recommendations(
+    query: str,
+    top_n: int = 10,
+    exclude_liked: bool = True,
+    sources: Optional[list[str]] = None,
+) -> dict:
+    if not isinstance(query, str) or not query.strip():
+        return _error("invalid_input", "query must be a non-empty string.")
+    cleaned = query.strip()
+    if len(cleaned) > MAX_RECOMMENDATION_QUERY:
+        return _error("invalid_input", f"query must be at most {MAX_RECOMMENDATION_QUERY} characters.")
+    try:
+        results = recommend_videos(
+            _provider(),
+            cleaned,
+            top_n=top_n,
+            exclude_liked=exclude_liked,
+            sources=tuple(sources) if sources else ALL_SOURCES,
+        )
+    except ValueError as error:
+        return _error("invalid_input", str(error))
+    except (QuotaExceededError, YouTubeProviderError) as error:
+        return _provider_error(error)
+    return {"query": cleaned, "results": [r.model_dump(mode="json") for r in results]}
+
+
+@mcp.tool()
+def get_engagement_report(
+    sources: Optional[list[str]] = None,
+    top_n: int = 5,
+    periods: Optional[list[dict]] = None,
+) -> dict:
+    if sources is not None and (not isinstance(sources, list) or not sources):
+        return _error("invalid_input", "sources must be a non-empty list.")
+    if periods is not None and not isinstance(periods, list):
+        return _error("invalid_input", "periods must be a list.")
+    if periods and len(periods) > MAX_PERIODS:
+        return _error("invalid_input", f"At most {MAX_PERIODS} periods can be compared.")
+    try:
+        parsed = [
+            Period(str(p["label"]), date.fromisoformat(p["start"]), date.fromisoformat(p["end"]))
+            for p in (periods or [])
+        ]
+        report = build_engagement_report(
+            _provider(),
+            sources=tuple(sources) if sources else ALL_SOURCES,
+            top_n=top_n,
+            periods=parsed,
+        )
+    except (KeyError, TypeError, ValueError):
+        return _error(
+            "invalid_input",
+            "Invalid engagement request. Check sources, top_n, and period dates (YYYY-MM-DD).",
+        )
+    except (QuotaExceededError, YouTubeProviderError) as error:
+        return _provider_error(error)
+    return report.model_dump(mode="json")
+
+
 if __name__ == "__main__":
-    mcp.run()
+    mcp.run(transport="stdio")
