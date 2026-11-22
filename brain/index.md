@@ -7,4 +7,4 @@ Anurag owns the foundation and workflow notes. All brain changes are reviewed th
 - Inbox: [[ai-session-2026-10-22-discovery]] · [[ai-session-copilot-akshay]] · [[oauth-testing-mode]] · [[stage-review-akshay]]
 - Areas: no ongoing area notes yet
 - Archive: no archived notes yet
-- Workflow: `skills/brain-ingest/SKILL.md` · `docs/local-check-design.md`
+- Workflow: `skills/brain-ingest/SKILL.md` · `skills/brain-refine/SKILL.md` · `skills/local-check/SKILL.md` · `docs/local-check-design.md`

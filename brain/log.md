@@ -11,3 +11,9 @@
 - **Corpus:** Existing 10+ brain notes reviewed as the initial ingest corpus.
 - **Workflow:** Added the brain-ingest workflow and documented the local-check design.
 - **Validation:** Added skill frontmatter, brain schema, and wikilink checks.
+
+## [2026-11-21] Stage 2 brain-refine and local-check implementation
+- **Issue:** #33
+- **Owner:** Anurag
+- **Workflow:** Added `brain-refine` and v1 `local-check` offline workflows.
+- **Validation:** Extended brain metadata/link checks and added CI lint/build quality gates.

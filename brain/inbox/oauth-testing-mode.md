@@ -1,6 +1,6 @@
 ---
 title: OAuth testing mode
-type: note
+type: resource
 status: inbox
 created: 2026-10-23
 author: akshay

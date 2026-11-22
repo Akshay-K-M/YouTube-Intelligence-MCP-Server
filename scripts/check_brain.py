@@ -1,5 +1,6 @@
 """Validate PARA note metadata and Obsidian wikilinks."""
 
+from datetime import date
 from pathlib import Path
 import re
 import sys
@@ -9,6 +10,8 @@ BRAIN = ROOT / "brain"
 NOTE_DIRS = ("inbox", "projects", "areas", "resources", "archive")
 REQUIRED = ("title", "type", "status", "created", "author", "tags", "requirements")
 STATUSES = {"inbox", "active", "distilled", "archived"}
+NOTE_TYPES = {"resource", "project", "area", "review", "ai-session", "reference"}
+REQUIREMENT_PATTERN = re.compile(r"^(?:FR|NFR|SK|SB|SE|TQ)-\d+$")
 
 
 def parse_frontmatter(text: str) -> dict[str, str]:
@@ -42,8 +45,21 @@ def main() -> int:
                 errors.append(f"{path}: missing frontmatter: {', '.join(missing)}")
             if metadata.get("status") not in STATUSES:
                 errors.append(f"{path}: invalid status")
-            if metadata.get("created") and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", metadata["created"]):
-                errors.append(f"{path}: created must be YYYY-MM-DD")
+            if metadata.get("type") not in NOTE_TYPES:
+                errors.append(f"{path}: invalid note type")
+            created = metadata.get("created")
+            if created:
+                if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", created):
+                    errors.append(f"{path}: created must be YYYY-MM-DD")
+                else:
+                    try:
+                        date.fromisoformat(created)
+                    except ValueError:
+                        errors.append(f"{path}: created must be a real ISO date")
+            for requirement in metadata.get("requirements", "").split(","):
+                requirement = requirement.strip().strip("[]")
+                if requirement and not REQUIREMENT_PATTERN.match(requirement):
+                    errors.append(f"{path}: invalid requirement identifier {requirement}")
             for target in re.findall(r"\[\[([^]|#]+)(?:[#|][^]]+)?\]\]", text):
                 if Path(target.strip()).stem not in targets:
                     errors.append(f"{path}: broken wikilink [[{target.strip()}]]")
