@@ -6,3 +6,5 @@ Run before each stage submission; paste results here.
 |---|---|---|---|---|
 | 1 | "Why do we compute similarity ourselves?" | Cites [[youtube-api-no-related-endpoint]]; mentions no related-videos endpoint | PASS | Explicitly noted official API deprecation of related-videos endpoint and cited [[youtube-api-no-related-endpoint]] & [[tfidf-cosine-similarity]]. |
 | 2 | "How much quota does one FR-1 request cost?" | ≈ 202 units; cites [[youtube-quota-costs]] | PASS | Quota tracking verified: 100 units for search + 1 unit for seed details + 1 unit batch videos.list, citing [[youtube-quota-costs]]. |
+| 3 | "Use local-check in fixture mode" | Build, tests, server startup, and fixture fetch all report independently | PASS | scripts/local_check.py passed all 4 steps in offline fixture mode. |
+| 4 | "Refine and validate the traceability matrix" | No unresolved placeholders; every row has issue, PR/test, skill, and brain linkage | PASS | scripts/check_traceability.py validated 13 requirement rows. |
