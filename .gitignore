@@ -221,6 +221,7 @@ __marimo__/
 
 # Secrets and tokens
 client_secret.json
+token.json
 google_oauth
 token.json
 .env
