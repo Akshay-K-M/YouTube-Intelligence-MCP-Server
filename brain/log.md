@@ -17,3 +17,10 @@
 - **Owner:** Anurag
 - **Workflow:** Added `brain-refine` and v1 `local-check` offline workflows.
 - **Validation:** Extended brain metadata/link checks and added CI lint/build quality gates.
+
+## [2026-11-22] FR-3/FR-4 brain note and traceability update
+- **Issues:** #35 (FR-3), #14 (FR-4), #4 (NFR-2/TQ-6), #2 (schemas), #12 (similarity)
+- **PRs:** #22, #36 (FR-3 tools); #20, #36 (FR-4 analytics); #7 (quota); #5 (schemas); #13 (similarity)
+- **Owner:** Ryan
+- **Note:** Added [[ryan-fr3-fr4]] with implementation summary, quota behaviour, structured errors, ADR links, and test references.
+- **Docs:** Updated `docs/traceability.md` (5 new rows), `docs/srs.md` (FR-3/FR-4 → Implemented, acceptance criteria), `docs/tool-schemas.md` (get_video_recommendations, get_engagement_report).

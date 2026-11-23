@@ -12,8 +12,8 @@ resources and Agent Skills. It cuts algorithmic noise by filtering on objective 
 |----|-------------|-------|--------|
 | FR-1 | Given a video URL/ID, return a ranked list of similar videos (similarity computed locally: TF-IDF + cosine + weighted scoring). | Amith | Implemented |
 | FR-2 | Given a channel URL/handle/ID, return a ranked list of similar channels. | Amith | Implemented |
-| FR-3 | Recommend videos from the authorised user's likes, subscriptions, playlists. | Ryan | In progress |
-| FR-4 | Engagement analysis: top channels/categories, trends, duration preferences, period comparison. | Ryan | In progress |
+| FR-3 | Recommend videos from the authorised user's likes, subscriptions, playlists. | Ryan | Implemented |
+| FR-4 | Engagement analysis: top channels/categories, trends, duration preferences, period comparison. | Ryan | Implemented |
 | FR-5 | Natural-language playlist request (topic, total duration, max video length, language); show result; create in YouTube **only after explicit confirmation**. | Akshay | In progress |
 
 Acceptance criteria for FR-1/FR-2:
@@ -22,6 +22,23 @@ Acceptance criteria for FR-1/FR-2:
 - AC-3: Optional filters: `language`, `max_duration_minutes` (FR-1).
 - AC-4: Private/deleted/unknown resources return `not_found`; missing tags degrade gracefully.
 - AC-5: A single request spends at most 2 × `search.list` (200 units) plus batched list calls.
+
+Acceptance criteria for FR-3 (Recommendations):
+- AC-FR3-1: Sources must be a non-empty subset of `{likes, subscriptions, playlists}`; any other value returns `invalid_input` with zero API calls.
+- AC-FR3-2: Weights for each source must be positive numbers; non-positive or unknown keys return `invalid_input`.
+- AC-FR3-3: Results are sorted by descending `similarity_score` and include a `recommendation_reason` naming the shared terms.
+- AC-FR3-4: Liked videos are excluded from results by default (`exclude_liked=true`); they can be re-included via parameter.
+- AC-FR3-5: Pre-flight quota check raises `quota_exceeded` before **any** API call when the daily budget would be exceeded.
+- AC-FR3-6: All YouTube access goes through the provider interface; the full test suite passes offline using `MockProvider`.
+
+Acceptance criteria for FR-4 (Engagement analytics):
+- AC-FR4-1: Sources must be a non-empty subset of `{likes, subscriptions, playlists}`; invalid sources return `invalid_input`.
+- AC-FR4-2: The report includes per-source sub-reports (only for selected sources): `likes` → `AnalyticsReport`, `subscriptions` → `SubscriptionReport`, `playlists` → `PlaylistsReport`.
+- AC-FR4-3: Each `AnalyticsReport` contains: `top_channels`, `top_categories`, `average_duration_seconds`, `duration_preference`, `total_analyzed`, `monthly_trend`.
+- AC-FR4-4: Optional `periods` parameter enables a period comparison section in the relevant sub-reports; reversed date ranges return `invalid_input`.
+- AC-FR4-5: `quota_units_reserved` is always present in the response and equals the pre-flight reservation.
+- AC-FR4-6: Pre-flight quota check rejects the request with `quota_exceeded` before any API call when budget is insufficient.
+- AC-FR4-7: All YouTube access goes through the provider interface; the full test suite (including integration) passes offline using `MockProvider`.
 
 ## 3. Non-functional requirements (NFR)
 | ID | Requirement |
@@ -49,7 +66,7 @@ Acceptance criteria for FR-1/FR-2:
 All skills: valid `SKILL.md` (frontmatter `name` + `description`, name = folder name) and cite ≥ 1 brain note (SB-3).
 
 ## 5. MCP interface (summary — see docs/tool-schemas.md)
-Tools: `find_similar_videos` (FR-1), `find_similar_channels` (FR-2), `get_quota_status`.
+Tools: `find_similar_videos` (FR-1), `find_similar_channels` (FR-2), `get_video_recommendations` (FR-3), `get_engagement_report` (FR-4), `get_quota_status`.
 Resources: `ytmcp://docs/tools`, `ytmcp://docs/srs`, `ytmcp://quota`, `ytmcp://video/{id}`, `ytmcp://channel/{id}`.
 
 ## 6. Constraints
@@ -62,3 +79,4 @@ See docs/traceability.md (requirement → issue → PR → test → skill → br
 ## 8. Change log
 - 0.1 (Day 1): initial FR/NFR/SK draft.
 - 0.2 (Day 4): acceptance criteria, NFR-9..11, ADR links, traceability links.
+- 0.3 (2026-11-22): FR-3 and FR-4 marked Implemented; acceptance criteria for FR-3/FR-4 added; MCP tool list updated.
