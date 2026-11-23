@@ -24,10 +24,11 @@ This repository contains the YouTube Intelligence MCP Server and its project kno
 ## Validation commands
 
 ```bash
-python3 scripts/check_skills.py
-python3 scripts/check_brain.py
-python3 -m compileall -q src
-pytest -q
+python3 scripts/run_checks.py
 ```
 
-The live YouTube API is never required for CI validation.
+CI-equivalent validation without starting the local server:
+
+```bash
+python3 scripts/run_checks.py --skip-local-server
+```

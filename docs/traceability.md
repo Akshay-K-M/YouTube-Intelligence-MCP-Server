@@ -1,7 +1,7 @@
 # Traceability matrix
 
 Chain (SE-5): requirement → issue → PR → test → skill → brain note.
-Replace `#TBD` with real GitHub issue/PR numbers when you open them (never leave placeholders at the final review).
+Use real GitHub issue and PR numbers; never leave unresolved placeholders in the final matrix.
 
 | Requirement | Issue | PR | Tests | Skill | ADR | Brain note |
 |---|---|---|---|---|---|---|
@@ -13,10 +13,12 @@ Replace `#TBD` with real GitHub issue/PR numbers when you open them (never leave
 | FR-3/FR-4 Pydantic schemas | #2 | #5 | tests/test_engagement.py, tests/test_recommendations.py | — | — | [[ryan-fr3-fr4]] |
 | Similarity engine | #12 | #13 | tests/test_similarity.py | — | ADR-0003 | [[tfidf-cosine-similarity]], [[ryan-fr3-fr4]] |
 | MCP server bootstrap | #23 | #24 | tests/integration/test_mcp_bootstrap.py::test_mcp_bootstrap_over_stdio | — | ADR-0001 | [[mcp-protocol-basics]] |
-| MCP server / tools / resources | #TBD | #TBD | tests/test_mcp_server.py | — | ADR-0001 | [[mcp-protocol-basics]] |
-| Provider interface (SE-6) | #TBD | #TBD | tests/test_youtube_api_provider.py | — | ADR-0002 | [[youtube-quota-costs]] |
-| NFR-2 Quota awareness | #TBD | #TBD | test_youtube_api_provider.py::test_budget_rejected_before_any_http_call, test_discovery.py::test_cache_saves_quota | — | ADR-0004 | [[youtube-quota-costs]] |
-| NFR-4/5 Validation & untrusted metadata | #TBD | #TBD | test_ids_durations.py, test_discovery.py::test_prompt_injection_text_is_sanitised | — | ADR-0005 | [[youtube-api-no-related-endpoint]] |
+| MCP server / tools / resources | #23 | #24 | tests/test_server_tools.py, tests/integration/test_mcp_bootstrap.py | — | ADR-0001 | [[mcp-protocol-basics]] |
+| Provider interface (SE-6) | #23 | #24 | tests/test_providers.py, tests/integration/test_fr1_discovery.py | — | ADR-0002 | [[youtube-quota-costs]] |
+| NFR-2 Quota awareness | #25 | #26 | tests/test_quota.py, tests/test_providers.py, tests/test_recommendations.py | — | ADR-0004 | [[youtube-quota-costs]] |
+| NFR-4/5 Validation & untrusted metadata | #25 | #26 | tests/test_playlist.py, tests/test_server_tools.py | — | ADR-0005 | [[youtube-api-no-related-endpoint]] |
+| SK-3 brain-ingest | #27 | #28 | scripts/check_brain.py, scripts/check_skills.py | brain-ingest | — | [[mcp-protocol-basics]] |
+| SK-2/SK-4 local-check and brain-refine | #33 | #34 | tests/test_local_check.py, scripts/check_brain.py | local-check, brain-refine | — | [[mcp-protocol-basics]] |
 | SK-5 brain-query | #9 | #8 | skill evaluation (TQ-7) recorded in docs/skill-evals.md | brain-query | — | [[fr-1-fr-2-discovery]] |
-| OAuth/FR-5 | #1 | pending | tests/test_oauth.py | video-to-playlist | — | [[oauth-testing-mode]] |
-| FR-5 playlist creation | #1 | pending | tests/test_playlist.py, tests/test_providers.py, tests/test_server_tools.py | video-to-playlist | — | [[oauth-testing-mode]] |
+| OAuth/FR-5 | #1 | recorded in repository history | tests/test_oauth.py | video-to-playlist | — | [[oauth-testing-mode]] |
+| FR-5 playlist creation | #1 | recorded in repository history | tests/test_playlist.py, tests/test_providers.py, tests/test_server_tools.py | video-to-playlist | — | [[oauth-testing-mode]] |
