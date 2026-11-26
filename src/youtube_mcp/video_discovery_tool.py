@@ -72,9 +72,9 @@ def _discovery_errors() -> Iterator[None]:
         raise ToolError("apiError: the YouTube request failed") from error
 
 
-def register_discovery(server: FastMCP) -> None:
-    videos = VideoDiscovery(_authenticated_provider)
-    channels = ChannelDiscovery(_authenticated_provider)
+def register_discovery(server: FastMCP, quota: QuotaTracker, workflow_lock: Any) -> None:
+    videos = VideoDiscovery(_authenticated_provider, quota)
+    channels = ChannelDiscovery(_authenticated_provider, quota)
 
     @server.tool(
         annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=True),
@@ -87,7 +87,7 @@ def register_discovery(server: FastMCP) -> None:
         max_duration_minutes: StrictInt | None = None,
     ) -> dict[str, Any]:
         """Rank videos similar to a YouTube video URL or ID using public metadata."""
-        with _discovery_errors():
+        with workflow_lock, _discovery_errors():
             return videos.find_similar_videos(video, limit, language, max_duration_minutes)
 
     @server.tool(
@@ -96,7 +96,7 @@ def register_discovery(server: FastMCP) -> None:
     )
     def find_similar_channels(channel: str, limit: StrictInt = 10) -> dict[str, Any]:
         """Rank similar public YouTube channels from a channel URL, @handle, or ID."""
-        with _discovery_errors():
+        with workflow_lock, _discovery_errors():
             return channels.find_similar_channels(channel, limit)
 
 

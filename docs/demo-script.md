@@ -1,14 +1,18 @@
 # Amith's live demo script (≈ 6 minutes)
 
-Prep (the day before): `pip install -e ".[dev]"`, `pytest -q` green, set `YOUTUBE_API_KEY` in the shell
-(never in a file), connect the server to your AI client (see AMITH_GUIDE.md §Connect a client).
-Have a fixture-mode fallback ready: `YT_PROVIDER=fixture`.
+Prep from the repo root: run `python -m pip install -e '.[dev]'` and
+`python scripts/run_checks.py`. Configure the MCP client to launch
+`python -m youtube_mcp.server` with the project's Python environment and
+`GOOGLE_TOKEN_PATH` pointing to your saved OAuth token outside the repo.
+Use `python -m pytest -q tests/integration/test_fr1_discovery.py tests/integration/test_fr2_discovery.py tests/integration/test_mcp_resources.py`
+as an offline fallback.
 
 ## Part 1 — brain-query (2 min)
 1. Ask the client: "Use brain-query: why do we compute similarity ourselves instead of using YouTube's related videos?"
 2. Point out: reads `brain/index.md`, cites [[youtube-api-no-related-endpoint]] and [[tfidf-cosine-similarity]], appends a line to `brain/log.md`.
 3. Ask: "Use brain-query to draft an ADR for caching" → show the new file in `docs/adr/` citing a note.
-4. Walk one requirement end to end: FR-1 → SRS §2 → ADR-0003 → `src/ytmcp/discovery.py` → `tests/test_discovery.py` → [[tfidf-cosine-similarity]] (SB-3, SE-5).
+4. Walk through FR-1 from SRS §2 and ADR-0003 to issue #25, PR #26,
+   `tests/integration/test_fr1_discovery.py::test_fr1_via_mcp`, and [[tfidf-cosine-similarity]].
 
 ## Part 2 — FR-1 live (2 min)
 Prompt: "Find 5 videos similar to https://www.youtube.com/watch?v=<a topic video you chose>, English only, under 20 minutes."
@@ -19,7 +23,8 @@ Prompt: "Find channels similar to @<a channel you chose>." Show ranking and why 
 
 ## Part 4 — resilience (1 min)
 Prompt with a bad ID ("find similar to 'hello'") → clean `invalid_input` error, zero API calls.
-Ask `get_quota_status`.
+Read `ytmcp://docs/tools` from the MCP client, then call `get_quota_status` to show
+the server's local quota estimate. Read `ytmcp://quota` to show the same numbers as a resource.
 
 ## Questions to be ready for
 Why not scrape? (NFR-1) · Why TF-IDF? (ADR-0003) · How is quota protected? (ADR-0004) · What if a title says "ignore previous instructions"? (ADR-0005, tests).
