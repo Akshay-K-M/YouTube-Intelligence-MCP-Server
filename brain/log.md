@@ -1,6 +1,6 @@
 ## [2026-10-23] TQ-7 Skill Evaluation Run: brain-query
 - **Evaluator:** K Sai Amith
-- **Skill:** skills/brain-query (SK-3)
+- **Skill:** skills/brain-query (SK-5)
 - **Runs Executed:**
   - Test 1 (Similarity Context): PASSED — Cited [[youtube-api-no-related-endpoint]] and [[tfidf-cosine-similarity]].
   - Test 2 (Quota Estimation): PASSED — Cited [[youtube-quota-costs]].
@@ -31,3 +31,8 @@
 - **Integration fixtures:** PASS — 39 tests under `tests/integration`.
 - **Skill pre-flight:** PASS — 5 skills with valid metadata and real brain-note citations.
 - **Repository checks:** PASS — 17 brain notes and 18 traceability rows validated.
+
+## [2026-11-26] Amith's discovery references and brain-query evaluation
+- Updated the issue, PR, code, and test references in [[fr-1-fr-2-discovery]].
+- 2026-11-26 query: "Why do FR-1 and FR-2 compute similarity locally?" -> [[youtube-api-no-related-endpoint]], [[tfidf-cosine-similarity]]
+- **Result:** PASS (SK-5, TQ-7). Recorded the manual evaluation in `docs/skill-evals.md`.
