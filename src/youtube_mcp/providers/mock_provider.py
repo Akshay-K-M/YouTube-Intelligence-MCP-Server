@@ -108,6 +108,19 @@ class MockProvider(BaseYouTubeProvider):
                 return dict(video)
         raise VideoNotFoundError("The requested video was not found.")
 
+    def get_public_videos(self, video_ids: list[str]) -> list[dict[str, Any]]:
+        ids = set(video_ids)
+        calls = _pages(len(ids))
+        if not calls:
+            return []
+        self.quota_tracker.check_budget("read_list", calls)
+        self._maybe_fail()
+        self.quota_tracker.consume_quota("read_list", calls)
+        return [
+            dict(video) for video in self._videos
+            if video["id"] in ids and video.get("privacy_status", "public") == "public"
+        ]
+
     def search_videos(self, query: str, max_results: int = 25) -> list[Dict[str, Any]]:
         # Searches fixture titles and descriptions with deterministic ordering.
         self.quota_tracker.check_budget("search")
@@ -191,6 +204,14 @@ class MockProvider(BaseYouTubeProvider):
         }
         self.quota_tracker.consume_quota("write_playlist")
         return playlist_id
+
+    def playlist_contains_video(self, playlist_id: str, video_id: str) -> bool:
+        self.quota_tracker.check_budget("read_list")
+        self._maybe_fail()
+        if playlist_id not in self._playlists:
+            raise VideoNotFoundError("The requested playlist was not found.")
+        self.quota_tracker.consume_quota("read_list")
+        return video_id in self._playlists[playlist_id]["video_ids"]
 
     def add_video_to_playlist(self, playlist_id: str, video_id: str) -> None:
         # Adds a known fixture video to an in-memory playlist.

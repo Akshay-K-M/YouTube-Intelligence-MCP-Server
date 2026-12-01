@@ -150,3 +150,89 @@ def test_malformed_video_ids_are_skipped():
             ),
             [{"id": "bad", "duration_seconds": 60, "language": "en"}],
         )
+
+
+@pytest.mark.parametrize("ranked_ids,budget", [([], 100), (["v0000000001"], 101)])
+def test_draft_preflights_before_any_provider_call(ranked_ids, budget):
+    provider = MockProvider(QuotaTracker(daily_limit=budget))
+    provider.get_public_videos = Mock()
+    provider.search_videos = Mock()
+    constraints = PlaylistConstraints(
+        topic="python", total_duration_seconds=600, max_video_seconds=600,
+        candidate_video_ids=ranked_ids,
+    )
+
+    with pytest.raises(QuotaExceededError):
+        build_draft_playlist(provider, constraints)
+
+    provider.get_public_videos.assert_not_called()
+    provider.search_videos.assert_not_called()
+
+
+def test_ranked_videos_fill_target_without_topic_search():
+    provider = MockProvider()
+    candidates = _candidates()
+    candidates[0]["language"] = "en-GB"
+    provider.get_public_videos = Mock(return_value=[candidates[3], candidates[0]])
+    provider.search_videos = Mock()
+    constraints = PlaylistConstraints(
+        topic="python", total_duration_seconds=600, max_video_seconds=600, language="EN",
+        candidate_video_ids=[candidates[0]["id"], candidates[3]["id"], candidates[0]["id"]],
+    )
+
+    result = build_draft_playlist(provider, constraints)
+
+    assert [video["id"] for video in result["videos"]] == [candidates[0]["id"]]
+    provider.get_public_videos.assert_called_once_with([candidates[0]["id"], candidates[3]["id"]])
+    provider.search_videos.assert_not_called()
+
+
+def test_topic_only_uses_language_ranges_and_rejects_unmatched_drafts():
+    provider = MockProvider()
+    candidates = _candidates()[:2]
+    candidates[0]["language"] = "en-GB"
+    candidates[1]["language"] = "en-US"
+    provider.search_videos = Mock(return_value=candidates)
+    limits = dict(topic="python", total_duration_seconds=1500, max_video_seconds=900)
+
+    assert len(build_draft_playlist(provider, PlaylistConstraints(**limits, language="en"))["videos"]) == 2
+    assert len(build_draft_playlist(provider, PlaylistConstraints(**limits, language="en-GB"))["videos"]) == 1
+    with pytest.raises(ValueError, match="no_matches"):
+        build_draft_playlist(provider, PlaylistConstraints(**limits, language="es"))
+    assert provider.get_user_playlists()["items"] == []
+
+
+@pytest.mark.parametrize("insert_took_effect", [False, True])
+def test_retry_reuses_playlist_and_skips_items_already_added(insert_took_effect):
+    provider = MockProvider()
+    provider._videos = [_candidates()[0], _candidates()[3]]
+    constraints = PlaylistConstraints(
+        topic="topic", total_duration_seconds=900, max_video_seconds=600,
+    )
+    draft = build_draft_playlist(provider, constraints, provider._videos)
+    original_insert = provider.add_video_to_playlist
+    attempted_video_ids = []
+
+    def fail_second_insert_once(playlist_id, video_id):
+        attempted_video_ids.append(video_id)
+        if len(attempted_video_ids) == 2:
+            if insert_took_effect:
+                original_insert(playlist_id, video_id)
+            raise TimeoutError("fixture insert interrupted")
+        original_insert(playlist_id, video_id)
+
+    provider.add_video_to_playlist = fail_second_insert_once
+    provider.create_playlist = Mock(wraps=provider.create_playlist)
+
+    with pytest.raises(TimeoutError):
+        confirm_and_create(provider, draft["draft_id"], True)
+    with pytest.raises(ValueError, match="Explicit confirmation"):
+        confirm_and_create(provider, draft["draft_id"], False)
+
+    result = confirm_and_create(provider, draft["draft_id"], True)
+
+    provider.create_playlist.assert_called_once()
+    assert result["video_count"] == 2
+    expected_ids = [video["id"] for video in provider._videos]
+    assert [video["id"] for video in provider.get_playlist_videos(result["playlist_id"])] == expected_ids
+    assert attempted_video_ids == (expected_ids if insert_took_effect else [*expected_ids, expected_ids[-1]])

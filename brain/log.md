@@ -36,3 +36,7 @@
 - Updated the issue, PR, code, and test references in [[fr-1-fr-2-discovery]].
 - 2026-11-26 query: "Why do FR-1 and FR-2 compute similarity locally?" -> [[youtube-api-no-related-endpoint]], [[tfidf-cosine-similarity]]
 - **Result:** PASS (SK-5, TQ-7). Recorded the manual evaluation in `docs/skill-evals.md`.
+
+- 2026-12-01 query: "How can FR-5 reuse discovery without losing playlist constraints or exceeding quota?" -> [[fr-1-fr-2-discovery]], [[youtube-api-no-related-endpoint]], [[youtube-quota-costs]]
+- 2026-12-01 ingest: [[fr-5-ranked-playlist]] from the live FR-5 rehearsal and offline regression tests.
+- 2026-12-01 update: [[fr-5-ranked-playlist]] records the Git demo's extra web search and the MCP-only skill fix.

@@ -3,6 +3,7 @@ from unittest.mock import Mock
 import pytest
 
 from youtube_mcp import server
+from youtube_mcp.providers.base import QuotaExceededError, QuotaTracker
 from youtube_mcp.providers.mock_provider import MockProvider
 
 
@@ -98,3 +99,14 @@ def test_propose_tool_rejects_invalid_inputs(
 
     with pytest.raises((ValueError, TypeError), match=message):
         server.propose_playlist(topic, total_minutes, max_video_minutes)
+
+
+def test_propose_preflights_before_constructing_the_provider(monkeypatch):
+    provider_factory = Mock()
+    monkeypatch.setattr(server, "_provider", provider_factory)
+    monkeypatch.setattr(server, "_quota", QuotaTracker(daily_limit=100))
+
+    with pytest.raises(QuotaExceededError):
+        server.propose_playlist("python", 10, 10)
+
+    provider_factory.assert_not_called()
