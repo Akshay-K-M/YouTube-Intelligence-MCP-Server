@@ -3,6 +3,14 @@ from typing import List, Optional
 from pydantic import BaseModel, Field
 
 
+LANGUAGE_TAG_PATTERN = r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}"
+
+
+def language_matches(actual: str, requested: str) -> bool:
+    actual, requested = actual.casefold(), requested.casefold()
+    return actual == requested or actual.startswith(f"{requested}-")
+
+
 class VideoMetadata(BaseModel):
     video_id: str
     title: str

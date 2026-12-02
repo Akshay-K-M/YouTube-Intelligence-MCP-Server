@@ -20,5 +20,5 @@ Use real GitHub issue and PR numbers; never leave unresolved placeholders in the
 | SK-3 brain-ingest | #27 | #28 | scripts/check_brain.py, scripts/check_skills.py | brain-ingest | — | [[mcp-protocol-basics]] |
 | SK-2/SK-4 local-check and brain-refine | #33 | #34 | tests/test_local_check.py, scripts/check_brain.py | local-check, brain-refine | — | [[mcp-protocol-basics]] |
 | SK-5 brain-query | #9 | #8 | skill evaluation (TQ-7) recorded in docs/skill-evals.md | brain-query | — | [[fr-1-fr-2-discovery]] |
-| OAuth/FR-5 | #1 | recorded in repository history | tests/test_oauth.py | video-to-playlist | — | [[oauth-testing-mode]] |
-| FR-5 playlist creation | #1 | recorded in repository history | tests/test_playlist.py, tests/test_providers.py, tests/test_server_tools.py | video-to-playlist | — | [[oauth-testing-mode]] |
+| OAuth/FR-5 | #1 | #3, #10 | tests/test_oauth.py | video-to-playlist | — | [[oauth-testing-mode]] |
+| FR-5 playlist creation | #1 | #16, #19 | tests/test_playlist.py, tests/test_providers.py, tests/test_server_tools.py, tests/integration/test_fr5_playlist.py | video-to-playlist | ADR-0006 | [[oauth-testing-mode]], [[fr-5-ranked-playlist]] |

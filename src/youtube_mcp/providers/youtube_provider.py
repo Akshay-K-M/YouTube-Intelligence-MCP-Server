@@ -156,18 +156,26 @@ class RealYouTubeProvider(BaseYouTubeProvider):
                 break
         return items[:max_items]
 
-    def _videos_by_ids(self, video_ids: List[str]) -> List[Dict[str, Any]]:
-        # One videos.list call per 50 IDs (1 unit each). Missing or private videos are skipped.
+    def _videos_by_ids(
+        self, video_ids: List[str], *, public_only: bool = False
+    ) -> List[Dict[str, Any]]:
+        # One videos.list call per 50 IDs. Ask for visibility when it matters to the caller.
+        parts = "snippet,contentDetails,status" if public_only else "snippet,contentDetails"
         videos: List[Dict[str, Any]] = []
         for batch in _batches(list(dict.fromkeys(video_ids))):
             response = self._execute(
                 "read_list",
-                lambda b=batch: self.client.videos().list(
-                    part="snippet,contentDetails", id=",".join(b)
-                ),
+                lambda b=batch: self.client.videos().list(part=parts, id=",".join(b)),
             )
-            videos.extend(_video_from_item(item) for item in response.get("items", []))
+            videos.extend(
+                _video_from_item(item)
+                for item in response.get("items", [])
+                if not public_only or item.get("status", {}).get("privacyStatus") == "public"
+            )
         return videos
+
+    def get_public_videos(self, video_ids: list[str]) -> list[dict[str, Any]]:
+        return self._videos_by_ids(video_ids, public_only=True)
 
     def _channel_categories(self, channel_ids: List[str]) -> Dict[str, List[str]]:
         # One channels.list call per 50 channels (1 unit each) to read topic labels.
@@ -371,6 +379,15 @@ class RealYouTubeProvider(BaseYouTubeProvider):
             ),
         )
         return response["id"]
+
+    def playlist_contains_video(self, playlist_id: str, video_id: str) -> bool:
+        response = self._execute(
+            "read_list",
+            lambda: self.client.playlistItems().list(
+                part="contentDetails", playlistId=playlist_id, videoId=video_id, maxResults=1
+            ),
+        )
+        return bool(response.get("items"))
 
     def add_video_to_playlist(self, playlist_id: str, video_id: str) -> None:
         # Adds a YouTube video to a playlist.

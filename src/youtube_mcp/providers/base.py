@@ -91,6 +91,11 @@ class BaseYouTubeProvider(ABC):
         pass
 
     @abstractmethod
+    def get_public_videos(self, video_ids: list[str]) -> list[dict[str, Any]]:
+        """Fetch available public videos by ID, in batches."""
+        pass
+
+    @abstractmethod
     def search_videos(
         self, query: str, max_results: int = 25
     ) -> list[Dict[str, Any]]:
@@ -100,6 +105,11 @@ class BaseYouTubeProvider(ABC):
     @abstractmethod
     def create_playlist(self, title: str, description: str = "") -> str:
         # Creates a playlist and returns its identifier.
+        pass
+
+    @abstractmethod
+    def playlist_contains_video(self, playlist_id: str, video_id: str) -> bool:
+        """Check whether a prior insert took effect."""
         pass
 
     @abstractmethod

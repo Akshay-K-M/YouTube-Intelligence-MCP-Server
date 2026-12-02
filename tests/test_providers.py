@@ -171,3 +171,42 @@ def test_mock_provider_simulated_failures(failure_mode, exception_type):
     provider = MockProvider(failure_mode=failure_mode)
     with pytest.raises(exception_type):
         provider.get_video("mock-01")
+
+
+def test_get_public_videos_batches_and_omits_unavailable_videos():
+    with patch("youtube_mcp.providers.youtube_provider.oauth.get_credentials"), patch(
+        "youtube_mcp.providers.youtube_provider.build"
+    ) as build:
+        videos = build.return_value.videos.return_value
+        videos.list.return_value.execute.return_value = {"items": [
+            {
+                "id": "fixture0001", "status": {"privacyStatus": "public"},
+                "contentDetails": {"duration": "PT2M"}, "snippet": {"defaultAudioLanguage": "en-GB"},
+            },
+            {"id": "fixture0002", "status": {"privacyStatus": "private"}},
+        ]}
+        provider = RealYouTubeProvider()
+        result = provider.get_public_videos(["fixture0001", "fixture0002", "fixture0003"])
+
+    videos.list.assert_called_once_with(
+        part="snippet,contentDetails,status", id="fixture0001,fixture0002,fixture0003"
+    )
+    assert [(video["id"], video["language"], video["duration_seconds"]) for video in result] == [
+        ("fixture0001", "en-GB", 120)
+    ]
+    assert provider.quota_tracker.current_usage == 1
+
+
+def test_playlist_contains_video_reads_only_the_interrupted_item():
+    with patch("youtube_mcp.providers.youtube_provider.oauth.get_credentials"), patch(
+        "youtube_mcp.providers.youtube_provider.build"
+    ) as build:
+        playlist_items = build.return_value.playlistItems.return_value
+        playlist_items.list.return_value.execute.return_value = {"items": [{"id": "playlist-item"}]}
+        provider = RealYouTubeProvider()
+        assert provider.playlist_contains_video("playlist-1", "fixture0001")
+
+    playlist_items.list.assert_called_once_with(
+        part="contentDetails", playlistId="playlist-1", videoId="fixture0001", maxResults=1
+    )
+    playlist_items.insert.assert_not_called()

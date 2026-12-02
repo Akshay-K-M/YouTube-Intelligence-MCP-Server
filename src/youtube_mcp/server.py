@@ -9,6 +9,8 @@ from threading import RLock
 from typing import Optional
 
 from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations
+from pydantic import StrictBool, StrictInt
 
 from youtube_mcp.exceptions import ReauthorizationRequiredError, YouTubeProviderError
 from youtube_mcp.mcp_resources import register_resources
@@ -18,7 +20,9 @@ from youtube_mcp.services.analytics import Period
 from youtube_mcp.services.engagement import ALL_SOURCES, build_engagement_report
 from youtube_mcp.services.playlist import (
     PlaylistConstraints,
+    RankedVideoIds,
     build_draft_playlist,
+    check_draft_budget,
     confirm_and_create,
 )
 from youtube_mcp.services.recommendations import recommend_videos
@@ -60,27 +64,30 @@ def _provider_error(error: Exception) -> dict:
     raise error
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=True))
 def propose_playlist(
     topic: str,
-    total_minutes: int,
-    max_video_minutes: int,
+    total_minutes: StrictInt,
+    max_video_minutes: StrictInt,
     language: Optional[str] = None,
+    candidate_video_ids: RankedVideoIds | None = None,
 ) -> dict:
-    # Validates playlist limits and returns a write-free draft.
+    """Preview a playlist. Pass FR-1 video IDs in ranked order to give them priority."""
     constraints = PlaylistConstraints(
         topic=topic,
         total_duration_seconds=total_minutes * 60,
         max_video_seconds=max_video_minutes * 60,
         language=language,
+        candidate_video_ids=candidate_video_ids or [],
     )
     with _workflow_lock:
+        check_draft_budget(_quota, bool(constraints.candidate_video_ids))
         return build_draft_playlist(_provider(), constraints)
 
 
-@mcp.tool()
-def confirm_and_create_playlist(draft_id: str, confirmed: bool) -> dict:
-   # Creates a real playlist only after the user's explicit approval.
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, openWorldHint=True))
+def confirm_and_create_playlist(draft_id: str, confirmed: StrictBool) -> dict:
+    """Create the exact draft after explicit user approval."""
     with _workflow_lock:
         return confirm_and_create(_provider(), draft_id, confirmed)
 

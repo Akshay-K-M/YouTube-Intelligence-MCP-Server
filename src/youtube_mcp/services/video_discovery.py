@@ -8,11 +8,12 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from ..providers.base import BaseYouTubeProvider, QuotaExceededError, QuotaTracker
+from ..schemas import LANGUAGE_TAG_PATTERN, language_matches
 from .similarity import SimilarityScorer
 
 
 _VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
-_LANGUAGE = re.compile(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}")
+_LANGUAGE = re.compile(LANGUAGE_TAG_PATTERN)
 _HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"}
 _CACHE_TTL = 3600
 _CACHE_SIZE = 256
@@ -63,11 +64,6 @@ def _video_text(video: dict[str, Any], tags: set[str]) -> str:
     return " ".join([video.get("title") or "", video.get("description") or "", *sorted(tags)])
 
 
-def _language_matches(actual: str, requested: str) -> bool:
-    actual, requested = actual.casefold(), requested.casefold()
-    return actual == requested or actual.startswith(f"{requested}-")
-
-
 def _score(
     scorer: SimilarityScorer, seed: dict[str, Any], candidate: dict[str, Any]
 ) -> tuple[float, dict[str, float]]:
@@ -89,7 +85,7 @@ def _score(
             if seed_duration > 0 and duration > 0 else 0
         ),
         "language": 0.05 * bool(
-            seed_language and _language_matches(candidate.get("language") or "", seed_language)
+            seed_language and language_matches(candidate.get("language") or "", seed_language)
         ),
     }
     breakdown = {name: round(value, 6) for name, value in parts.items()}
@@ -194,7 +190,7 @@ class VideoDiscovery:
             if not _VIDEO_ID.fullmatch(candidate_id) or candidate_id in seen:
                 continue
             seen.add(candidate_id)
-            if language and not _language_matches(actual_language, language):
+            if language and not language_matches(actual_language, language):
                 continue
             if max_duration_minutes is not None and not 0 < duration <= max_duration_minutes * 60:
                 continue
