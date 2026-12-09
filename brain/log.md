@@ -40,3 +40,8 @@
 - 2026-12-01 query: "How can FR-5 reuse discovery without losing playlist constraints or exceeding quota?" -> [[fr-1-fr-2-discovery]], [[youtube-api-no-related-endpoint]], [[youtube-quota-costs]]
 - 2026-12-01 ingest: [[fr-5-ranked-playlist]] from the live FR-5 rehearsal and offline regression tests.
 - 2026-12-01 update: [[fr-5-ranked-playlist]] records the Git demo's extra web search and the MCP-only skill fix.
+
+## [2026-12-09] OAuth inbox refinement
+- **Issue:** #51. Moved [[oauth-testing-mode]] to Resources and set its status to distilled, preserving FR-5, TQ-4, issue #1, and PR #10 provenance.
+- Updated the index and added backlinks to [[stage-review-akshay]] and [[ai-session-copilot-akshay]]. Existing OAuth wikilinks resolved and retain the same target.
+- Documented Google's Testing rules and flagged live reauthorization, deployed PKCE, observed token lifetime, and least-privilege scope for verification.
