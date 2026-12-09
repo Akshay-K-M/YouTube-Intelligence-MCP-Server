@@ -40,3 +40,4 @@
 - 2026-12-01 query: "How can FR-5 reuse discovery without losing playlist constraints or exceeding quota?" -> [[fr-1-fr-2-discovery]], [[youtube-api-no-related-endpoint]], [[youtube-quota-costs]]
 - 2026-12-01 ingest: [[fr-5-ranked-playlist]] from the live FR-5 rehearsal and offline regression tests.
 - 2026-12-01 update: [[fr-5-ranked-playlist]] records the Git demo's extra web search and the MCP-only skill fix.
+- 2026-12-09 query: "Why does this project compute video similarity locally?" -> [[youtube-api-no-related-endpoint]], [[tfidf-cosine-similarity]], [[fr-1-fr-2-discovery]], [[ryan-fr3-fr4]], [[youtube-quota-costs]]
